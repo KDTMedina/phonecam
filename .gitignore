@@ -1,7 +1,7 @@
 /README-orig.md
 
 # Python
-__pycache__/
+__pycache__/git commit -m "Stop tracking README-orig.md"
 *.py[cod]
 .venv/
 *.egg-info/
