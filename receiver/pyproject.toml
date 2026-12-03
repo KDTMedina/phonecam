@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phonecam-receiver"
+version = "0.1.0"
+description = "Windows receiver for PhoneCam: decodes the phone stream and outputs a virtual camera"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+decode = ["av>=12", "numpy>=1.26"]
+preview = ["opencv-python>=4.9"]
+virtualcam = ["pyvirtualcam>=0.11"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+phonecam-receiver = "phonecam_receiver.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
