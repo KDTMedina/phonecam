@@ -75,15 +75,21 @@ class MainActivity : ComponentActivity() {
             setStatus("Enter a valid address and port")
             return
         }
-        session = StreamSession(this, host, port) { error ->
-            runOnUiThread {
-                session = null
-                toggle.text = "Start"
-                setStatus(if (error == null) "Stopped" else "Stopped: ${error.message}")
-            }
-        }.also { it.start() }
-        toggle.text = "Stop"
-        setStatus("Streaming to $host:$port")
+      val newSession = StreamSession(this, host, port) { error ->
+        runOnUiThread {
+          session = null
+          toggle.text = "Start"
+          setStatus(if (error == null) "Stopped" else "Stopped: ${error.message}")
+        }
+      }
+      session = newSession
+      toggle.text = "Stop"
+      setStatus("Connecting to $host:$port...")
+      try {
+        newSession.start()
+      } catch (e: Exception) {
+        newSession.stop(e)
+      }
     }
 
     private fun stopStreaming() {

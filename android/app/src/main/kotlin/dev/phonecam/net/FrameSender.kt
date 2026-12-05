@@ -49,41 +49,103 @@ class FrameSender(
         thread = null
     }
 
-    private fun run() {
-        var failure: Throwable? = null
-        try {
-            val s = Socket().apply {
-                tcpNoDelay = true
-                connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-            }
-            socket = s
-            val out = DataOutputStream(BufferedOutputStream(s.getOutputStream(), BUFFER_SIZE))
-            Protocol.writePreamble(out)
-            Protocol.writeHello(out, settings.width, settings.height, settings.fps)
-            out.flush()
+  private fun run() {
+    var failure: Throwable? = null
+    var localSocket: Socket? = null
 
-            var configSent = false
-            while (running) {
-                val frame = queue.poll(POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS) ?: continue
-                if (!configSent) {
-                    val cfg = config ?: continue // no SPS/PPS yet; wait for it
-                    Protocol.writeConfig(out, cfg)
-                    configSent = true
-                }
-                Protocol.writeFrame(out, frame)
-                out.flush()
-            }
-            Protocol.writeBye(out)
-            out.flush()
-        } catch (e: InterruptedException) {
-            // normal shutdown
-        } catch (e: Exception) {
-            if (running) failure = e
-        } finally {
-            runCatching { socket?.close() }
-            if (running) onDisconnected(failure)
+    try {
+      val address = InetSocketAddress(host, port)
+
+      require(port in 1..65535) {
+        "Invalid destination port: $port"
+      }
+
+      android.util.Log.d(
+        "PhoneCam",
+        "Connecting to $host:$port"
+      )
+
+      val s = Socket()
+      localSocket = s
+      socket = s
+
+      s.tcpNoDelay = true
+
+      s.connect(address, CONNECT_TIMEOUT_MS)
+
+      android.util.Log.d(
+        "PhoneCam",
+        "Connected to ${s.remoteSocketAddress}"
+      )
+
+      if (!running) return
+
+      val out = DataOutputStream(
+        BufferedOutputStream(
+          s.getOutputStream(),
+          BUFFER_SIZE
+        )
+      )
+
+      Protocol.writePreamble(out)
+
+      Protocol.writeHello(
+        out,
+        settings.width,
+        settings.height,
+        settings.fps
+      )
+
+      out.flush()
+
+      var configSent = false
+
+      while (running) {
+        val frame = queue.poll(
+          POLL_TIMEOUT_MS,
+          TimeUnit.MILLISECONDS
+        ) ?: continue
+
+        if (!configSent) {
+          val cfg = config ?: continue
+
+          Protocol.writeConfig(out, cfg)
+          configSent = true
         }
+
+        Protocol.writeFrame(out, frame)
+        out.flush()
+      }
+
+      Protocol.writeBye(out)
+      out.flush()
+
+    } catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+
+    } catch (e: Exception) {
+      if (running) {
+        failure = e
+
+        android.util.Log.e(
+          "PhoneCam",
+          "Connection failed: $host:$port",
+          e
+        )
+      }
+
+    } finally {
+      runCatching { localSocket?.close() }
+
+      if (socket === localSocket) {
+        socket = null
+      }
+
+      if (running) {
+        onDisconnected(failure)
+      }
     }
+  }
 
     private companion object {
         const val QUEUE_CAPACITY = 15 // ~0.5 s at 30 fps
