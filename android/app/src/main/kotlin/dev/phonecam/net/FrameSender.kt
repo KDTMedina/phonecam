@@ -123,23 +123,22 @@ class FrameSender(
     } catch (e: InterruptedException) {
       Thread.currentThread().interrupt()
 
+    } catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+
     } catch (e: Exception) {
       if (running) {
         failure = e
 
         android.util.Log.e(
           "PhoneCam",
-          "Connection failed: $host:$port",
+          "Streaming failed: ${e.javaClass.simpleName}: ${e.message}",
           e
         )
       }
 
     } finally {
-      runCatching { localSocket?.close() }
-
-      if (socket === localSocket) {
-        socket = null
-      }
+      runCatching { socket?.close() }
 
       if (running) {
         onDisconnected(failure)
